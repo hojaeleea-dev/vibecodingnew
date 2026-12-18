@@ -31,7 +31,7 @@ export async function createPost(_prev: PostFormState, formData: FormData): Prom
   const { title, content, error } = readPostForm(formData);
   if (error) return { error, title, content };
 
-  const id = insertPost(user.id, title, content);
+  const id = await insertPost(user.id, title, content);
   revalidatePath("/", "layout");
   redirect(`/posts/${id}`);
 }
@@ -42,22 +42,22 @@ export async function updatePost(
   formData: FormData,
 ): Promise<PostFormState> {
   const user = await requireUser();
-  const post = getPost(postId);
+  const post = await getPost(postId);
   if (!post) return { error: "게시글을 찾을 수 없습니다." };
   if (post.user_id !== user.id) return { error: "본인이 작성한 글만 수정할 수 있습니다." };
 
   const { title, content, error } = readPostForm(formData);
   if (error) return { error, title, content };
 
-  updatePostRow(postId, title, content);
+  await updatePostRow(postId, title, content);
   revalidatePath("/", "layout");
   redirect(`/posts/${postId}`);
 }
 
 export async function deletePost(postId: number) {
   const user = await requireUser();
-  const post = getPost(postId);
-  if (post && post.user_id === user.id) deletePostRow(postId);
+  const post = await getPost(postId);
+  if (post && post.user_id === user.id) await deletePostRow(postId);
   revalidatePath("/", "layout");
   redirect("/");
 }
@@ -73,18 +73,18 @@ export async function addComment(
   const content = String(formData.get("content") ?? "").trim();
   if (!content) return { error: "댓글 내용을 입력해 주세요." };
   if (content.length > 1000) return { error: "댓글은 1,000자 이내로 입력해 주세요." };
-  if (!getPost(postId)) return { error: "게시글을 찾을 수 없습니다." };
+  if (!(await getPost(postId))) return { error: "게시글을 찾을 수 없습니다." };
 
-  insertComment(postId, user.id, content);
+  await insertComment(postId, user.id, content);
   revalidatePath("/", "layout");
   return { ok: Date.now() };
 }
 
 export async function deleteComment(commentId: number) {
   const user = await requireUser();
-  const comment = getComment(commentId);
+  const comment = await getComment(commentId);
   if (!comment) redirect("/");
-  if (comment.user_id === user.id) deleteCommentRow(commentId);
+  if (comment.user_id === user.id) await deleteCommentRow(commentId);
   revalidatePath("/", "layout");
   redirect(`/posts/${comment.post_id}`);
 }

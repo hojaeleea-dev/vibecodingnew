@@ -12,14 +12,19 @@ Next.js 16 (App Router) + TypeScript + shadcn/ui 로 만든 게시판 데모입�
 
 ## 실행
 
-Node.js 22.13 이상이 필요합니다 (내장 `node:sqlite` 사용, 별도 DB 설치 불필요).
+데이터베이스는 [Neon](https://neon.tech) (PostgreSQL)을 사용합니다.
+프로젝트 루트에 `.env` 파일을 만들고 접속 문자열을 넣으세요 (`.env` 는 git에 커밋되지 않습니다).
+
+```bash
+DATABASE_URL="postgresql://<user>:<password>@<host>/<db>?sslmode=require"
+```
 
 ```bash
 npm install
 npm run dev      # http://localhost:3000
 ```
 
-DB 파일은 처음 실행 시 `data/demoboard.db` 에 자동 생성됩니다. 초기화하려면 `data` 폴더를 지우면 됩니다.
+테이블(users, sessions, posts, comments)은 첫 요청 때 자동으로 생성됩니다.
 
 ## 구조
 
@@ -35,7 +40,7 @@ src/
     posts/[id]/edit/     # 수정
   components/            # 헤더, 폼 등 (ui/ 는 shadcn 컴포넌트)
   lib/
-    db.ts                # SQLite 스키마와 쿼리
+    db.ts                # Neon(PostgreSQL) 스키마와 쿼리
     session.ts           # 세션 쿠키 처리
     auth.ts              # requireUser()
 ```

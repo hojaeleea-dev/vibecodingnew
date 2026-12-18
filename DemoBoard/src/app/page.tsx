@@ -46,7 +46,7 @@ async function PostList({ searchParams }: { searchParams: PageProps<"/">["search
   const requested = Number(typeof sp.page === "string" ? sp.page : 1);
   const page = Number.isInteger(requested) && requested > 0 ? requested : 1;
 
-  const { posts, total } = listPosts(page, PAGE_SIZE, q || undefined);
+  const { posts, total } = await listPosts(page, PAGE_SIZE, q || undefined);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const pageHref = (p: number) => {

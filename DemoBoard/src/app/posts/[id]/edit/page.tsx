@@ -26,7 +26,7 @@ export default function EditPostPage(props: PageProps<"/posts/[id]/edit">) {
 async function EditForm({ params }: { params: PageProps<"/posts/[id]/edit">["params"] }) {
   const user = await requireUser();
   const id = Number((await params).id);
-  const post = Number.isInteger(id) ? getPost(id) : undefined;
+  const post = Number.isInteger(id) ? await getPost(id) : undefined;
   if (!post) notFound();
   if (post.user_id !== user.id) redirect(`/posts/${post.id}`);
 

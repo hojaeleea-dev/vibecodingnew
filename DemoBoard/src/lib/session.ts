@@ -16,15 +16,15 @@ function hashToken(token: string) {
 /** 로그인 성공 시 세션 생성 + 쿠키 설정 (Server Action 안에서만 호출) */
 export async function createSession(userId: number) {
   const token = crypto.randomBytes(32).toString("hex");
-  const expiresAt = Date.now() + SESSION_TTL_MS;
-  insertSession(hashToken(token), userId, expiresAt);
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+  await insertSession(hashToken(token), userId, expiresAt);
 
   (await cookies()).set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    expires: new Date(expiresAt),
+    expires: expiresAt,
   });
 }
 
@@ -32,13 +32,13 @@ export async function createSession(userId: number) {
 export async function getSessionUser(): Promise<SessionUser | null> {
   const token = (await cookies()).get(COOKIE_NAME)?.value;
   if (!token) return null;
-  return findSessionUser(hashToken(token)) ?? null;
+  return (await findSessionUser(hashToken(token))) ?? null;
 }
 
 /** 로그아웃 (Server Action 안에서만 호출) */
 export async function deleteSession() {
   const store = await cookies();
   const token = store.get(COOKIE_NAME)?.value;
-  if (token) removeSession(hashToken(token));
+  if (token) await removeSession(hashToken(token));
   store.delete(COOKIE_NAME);
 }

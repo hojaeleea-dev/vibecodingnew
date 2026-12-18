@@ -29,12 +29,11 @@ export default function PostPage(props: PageProps<"/posts/[id]">) {
 async function PostDetail({ params }: { params: PageProps<"/posts/[id]">["params"] }) {
   const user = await requireUser();
   const id = Number((await params).id);
-  const post = Number.isInteger(id) ? getPost(id) : undefined;
+  const post = Number.isInteger(id) ? await getPost(id) : undefined;
   if (!post) notFound();
 
-  const comments = listComments(post.id);
+  const comments = await listComments(post.id);
   const isOwner = post.user_id === user.id;
-  const edited = post.updated_at !== post.created_at;
 
   return (
     <>
@@ -44,7 +43,7 @@ async function PostDetail({ params }: { params: PageProps<"/posts/[id]">["params
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
             <span className="font-medium text-foreground">{post.author}</span>
             <span>{formatDate(post.created_at)}</span>
-            {edited && <span>(수정됨 {formatDate(post.updated_at)})</span>}
+            {post.edited && <span>(수정됨 {formatDate(post.updated_at)})</span>}
           </div>
         </CardHeader>
         <Separator />
