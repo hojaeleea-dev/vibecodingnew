@@ -1,8 +1,35 @@
 import { GAME_HEIGHT, GAME_WIDTH } from "../constants";
 import type { Input } from "../input";
+import { MARKER_OFFSET } from "./bomb";
+import { drawFighter, drawFighterShadow, type FighterStyle } from "./fighter";
+
+/** 플레이어 기체 '아크윙': 쌍발 엔진, 카나드가 달린 델타익 전투기 */
+const ARCWING: FighterStyle = {
+  len: 40,
+  span: 38,
+  sweep: 10,
+  tailSpan: 18,
+  canards: true,
+  engines: 2,
+  body: "#e6edf3",
+  wing: "#9fb4c8",
+  canopy: "#38bdf8",
+  accent: "#38bdf8",
+};
+/** 배럴 롤 중 배면이 보일 때 */
+const ARCWING_UNDERSIDE: FighterStyle = {
+  ...ARCWING,
+  body: "#aab5c0",
+  wing: "#6b7f93",
+  accent: "#475569",
+};
 
 const SPEED = 220; // px/초
 const MARGIN = 20; // 화면 가장자리 여백
+const START_Y = GAME_HEIGHT - 90;
+/** 위로 갈 수 있는 한계: 조준 마커가 화면 위로 벗어나지 않을 만큼 */
+const MIN_Y = MARKER_OFFSET + 30;
+const MAX_Y = GAME_HEIGHT - 30;
 const DODGE_TIME = 0.5; // 회피(롤) 지속 시간
 const DODGE_COOLDOWN = 0.9; // 회피 후 재사용 대기 시간
 const FIRE_INTERVAL = 0.1; // 초당 10발
@@ -10,14 +37,14 @@ const RESPAWN_INVULN = 2; // 부활 후 무적 시간
 
 /**
  * 플레이어 기체 '아크윙'.
- * - ← → : 좌우 이동
+ * - ← → ↑ ↓ : 8방향 이동 (대각선은 속도 보정)
  * - Space: 제자리 회피(배럴 롤). 롤 동안 이동 불가 + 무적.
  * - Z: 사격 (누르고 있으면 연사)
  * - X: 폭탄 (엔진이 처리)
  */
 export class Player {
   x = GAME_WIDTH / 2;
-  readonly y = GAME_HEIGHT - 90;
+  y = START_Y;
   /** 피격 판정 반지름 (그래픽보다 작게) */
   readonly hitRadius = 4;
 
@@ -53,6 +80,7 @@ export class Player {
   respawn() {
     this.alive = true;
     this.x = GAME_WIDTH / 2;
+    this.y = START_Y;
     this.invulnTimer = RESPAWN_INVULN;
     this.dodgeCooldown = 0;
     this.fireCooldown = 0;
@@ -80,11 +108,18 @@ export class Player {
 
     // 회피 중에는 제자리
     if (!this.dodging) {
-      let dir = 0;
-      if (input.isDown("ArrowLeft")) dir -= 1;
-      if (input.isDown("ArrowRight")) dir += 1;
-      this.x += dir * SPEED * dt;
+      let dx = 0;
+      let dy = 0;
+      if (input.isDown("ArrowLeft")) dx -= 1;
+      if (input.isDown("ArrowRight")) dx += 1;
+      if (input.isDown("ArrowUp")) dy -= 1;
+      if (input.isDown("ArrowDown")) dy += 1;
+      // 대각선으로 움직여도 속도가 빨라지지 않게 정규화
+      const len = Math.hypot(dx, dy) || 1;
+      this.x += (dx / len) * SPEED * dt;
+      this.y += (dy / len) * SPEED * dt;
       this.x = Math.min(GAME_WIDTH - MARGIN, Math.max(MARGIN, this.x));
+      this.y = Math.min(MAX_Y, Math.max(MIN_Y, this.y));
     }
 
     const shots: { x: number; y: number }[] = [];
@@ -109,61 +144,20 @@ export class Player {
     // 롤 중에는 살짝 떠오르는 느낌으로 그림자를 멀리
     const lift = this.dodging ? Math.sin(roll * Math.PI) * 10 : 0;
 
-    // 그림자
-    ctx.fillStyle = "rgba(0,0,0,0.3)";
-    ctx.beginPath();
-    ctx.ellipse(
-      x + 14 + lift,
-      y + 26 + lift,
-      14 * Math.max(Math.abs(scaleX), 0.15),
-      6,
-      0,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
+    const sx = Math.max(Math.abs(scaleX), 0.08) * Math.sign(scaleX || 1);
+    const style = underside ? ARCWING_UNDERSIDE : ARCWING;
+
+    // 그림자 (지면에 비친 같은 실루엣)
+    ctx.save();
+    ctx.translate(x + 14 + lift, y + 24 + lift);
+    ctx.scale(sx * 0.85, 0.85);
+    drawFighterShadow(ctx, style);
+    ctx.restore();
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(Math.max(Math.abs(scaleX), 0.08) * Math.sign(scaleX || 1), 1);
-
-    // 엔진 불꽃
-    const flame = 6 + Math.sin(this.time * 40) * 2;
-    ctx.fillStyle = "#ffb347";
-    ctx.beginPath();
-    ctx.moveTo(-4, 12);
-    ctx.lineTo(0, 12 + flame);
-    ctx.lineTo(4, 12);
-    ctx.fill();
-
-    // 주날개
-    ctx.fillStyle = underside ? "#6b7f93" : "#9fb4c8";
-    ctx.beginPath();
-    ctx.moveTo(0, -6);
-    ctx.lineTo(18, 8);
-    ctx.lineTo(18, 12);
-    ctx.lineTo(0, 8);
-    ctx.lineTo(-18, 12);
-    ctx.lineTo(-18, 8);
-    ctx.closePath();
-    ctx.fill();
-
-    // 동체
-    ctx.fillStyle = underside ? "#aab5c0" : "#e6edf3";
-    ctx.beginPath();
-    ctx.moveTo(0, -18);
-    ctx.lineTo(5, -4);
-    ctx.lineTo(4, 12);
-    ctx.lineTo(-4, 12);
-    ctx.lineTo(-5, -4);
-    ctx.closePath();
-    ctx.fill();
-
-    // 조종석 (윗면일 때만)
-    if (!underside) {
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(-2, -8, 4, 6);
-    }
+    ctx.scale(sx, 1);
+    drawFighter(ctx, style, { underside, time: this.time });
     ctx.restore();
 
     // 회피 중 무적 표시 (옅은 링)

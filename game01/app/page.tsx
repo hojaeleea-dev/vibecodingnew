@@ -31,7 +31,7 @@ export default function TitlePage() {
           </Button>
         </CardContent>
         <CardFooter className="justify-center font-mono text-xs text-muted-foreground">
-          ← → 이동 · Space 회피 · Z 사격 · X 폭탄 · Esc
+          방향키 이동 · Space 회피 · Z 사격 · X 폭탄 · Esc
         </CardFooter>
       </Card>
     </main>

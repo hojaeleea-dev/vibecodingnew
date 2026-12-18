@@ -1,4 +1,5 @@
 import { GAME_HEIGHT, GAME_WIDTH, SCROLL_SPEED } from "../constants";
+import { drawFighter, drawFighterShadow, type FighterStyle } from "./fighter";
 
 export type EnemyKind = "drone" | "sweeper" | "hunter" | "turret" | "tank" | "radar";
 export type Layer = "air" | "ground";
@@ -162,62 +163,85 @@ function body(ctx: CanvasRenderingContext2D, e: Enemy, color: string) {
   ctx.fillStyle = e.flash > 0 ? "#ffffff" : color;
 }
 
-function shadow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
-  ctx.beginPath();
-  ctx.ellipse(x + 12, y + 18, r, r * 0.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+/** 공중 적 기체 스타일 — 모두 기수가 플레이어 쪽(아래)을 향한다 */
+const DRONE: FighterStyle = {
+  len: 22,
+  span: 22,
+  sweep: 6,
+  tailSpan: 10,
+  body: "#f97316",
+  wing: "#c2410c",
+  canopy: "#fde68a",
+};
+const SWEEPER: FighterStyle = {
+  len: 24,
+  span: 30,
+  sweep: -7, // 전진익
+  tailSpan: 12,
+  canards: true,
+  body: "#a855f7",
+  wing: "#7e22ce",
+  canopy: "#f0abfc",
+  accent: "#f0abfc",
+};
+const HUNTER: FighterStyle = {
+  len: 28,
+  span: 24,
+  sweep: 12,
+  tailSpan: 12,
+  engines: 2,
+  body: "#0f766e",
+  wing: "#115e59",
+  canopy: "#5eead4",
+  accent: "#5eead4",
+};
+const HUNTER_DASH: FighterStyle = { ...HUNTER, canopy: "#fca5a5", accent: "#f87171" };
+
+/**
+ * 전투기 그리기. heading: 기수가 향하는 방향(라디안), bank: 좌우로 기울어진 정도(-1~1)
+ */
+function fighterAt(
+  ctx: CanvasRenderingContext2D,
+  e: Enemy,
+  st: FighterStyle,
+  heading: number,
+  bank = 0,
+) {
+  // 기본 그림은 기수가 위(-π/2)를 향하므로 그만큼 보정해서 회전
+  const rot = heading + Math.PI / 2;
+  // 선회할 때 날개가 기울어 보이도록 가로 폭을 줄인다
+  const sx = 1 - Math.abs(bank) * 0.35;
+
+  ctx.save();
+  ctx.translate(e.x + 12, e.y + 18);
+  ctx.rotate(rot);
+  ctx.scale(sx * 0.85, 0.85);
+  drawFighterShadow(ctx, st);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  ctx.rotate(rot);
+  ctx.scale(sx, 1);
+  drawFighter(ctx, st, { flash: e.flash > 0, time: e.age });
+  ctx.restore();
 }
 
 export function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy) {
   const { x, y } = e;
   switch (e.kind) {
-    case "drone": {
-      shadow(ctx, x, y, 9);
-      body(ctx, e, "#f97316");
-      ctx.beginPath();
-      ctx.moveTo(x, y + 11);
-      ctx.lineTo(x + 11, y - 6);
-      ctx.lineTo(x, y - 2);
-      ctx.lineTo(x - 11, y - 6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#fde68a";
-      ctx.beginPath();
-      ctx.arc(x, y + 1, 2.5, 0, Math.PI * 2);
-      ctx.fill();
+    case "drone":
+      fighterAt(ctx, e, DRONE, Math.PI / 2);
       break;
-    }
     case "sweeper": {
-      shadow(ctx, x, y, 11);
-      body(ctx, e, "#a855f7");
-      ctx.beginPath();
-      ctx.moveTo(x - 13, y - 4);
-      ctx.quadraticCurveTo(x, y + 16, x + 13, y - 4);
-      ctx.quadraticCurveTo(x, y + 5, x - 13, y - 4);
-      ctx.fill();
-      ctx.fillStyle = "#f0abfc";
-      ctx.fillRect(x - 2, y + 1, 4, 4);
+      // 사인파로 좌우 이동하는 방향을 따라 기수를 살짝 틀고 기울인다
+      const turn = Math.cos(e.age * 2.6);
+      fighterAt(ctx, e, SWEEPER, Math.PI / 2 - turn * 0.35, turn);
       break;
     }
-    case "hunter": {
-      shadow(ctx, x, y, 10);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(e.angle - Math.PI / 2);
-      body(ctx, e, "#0f766e");
-      ctx.beginPath();
-      ctx.moveTo(0, 14);
-      ctx.lineTo(10, -8);
-      ctx.lineTo(0, -3);
-      ctx.lineTo(-10, -8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = e.dashing ? "#fca5a5" : "#5eead4";
-      ctx.fillRect(-1.5, 0, 3, 6);
-      ctx.restore();
+    case "hunter":
+      fighterAt(ctx, e, e.dashing ? HUNTER_DASH : HUNTER, e.angle);
       break;
-    }
     case "turret": {
       body(ctx, e, "#6b7280");
       ctx.beginPath();
