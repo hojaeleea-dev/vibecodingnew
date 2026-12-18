@@ -1,0 +1,6 @@
+PyQt6
+pandas
+matplotlib
+requests
+openpyxl
+pyinstaller
